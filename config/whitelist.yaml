@@ -1,0 +1,125 @@
+# Whitelist Configuration for UMCP
+# This file defines which commands, paths, and users are allowed
+
+commands:
+  # System information commands
+  - df
+  - du
+  - ls
+  - cat
+  - head
+  - tail
+  - file
+  
+  # Process and system commands
+  - ps
+  - top
+  - free
+  - uptime
+  - who
+  - whoami
+  - id
+  
+  # Network commands
+  - netstat
+  - ss
+  - lsof
+  - ip
+  - ifconfig
+  
+  # Package management
+  - apt
+  - apt-get
+  - dpkg
+  
+  # Service management
+  - systemctl
+  - service
+  
+  # File operations
+  - chmod
+  - chown
+  - chgrp
+  - mkdir
+  - rm
+  - cp
+  - mv
+  
+  # Git commands
+  - git
+
+paths:
+  # Allowed directories for file operations
+  allowed:
+    - /tmp
+    - /var/log/applications
+    - /opt/applications
+    - /home/deploy
+    - /srv
+  
+  # Explicitly denied paths (takes precedence)
+  denied:
+    - /etc/shadow
+    - /etc/passwd
+    - /etc/sudoers
+    - /root
+    - /home/*/.ssh
+    - /boot
+    - /sys
+    - /proc
+
+users:
+  # Allowed users for chown operations
+  - www-data
+  - deploy
+  - application
+  - ubuntu
+  - nobody
+
+git_repositories:
+  # Allowed git repository patterns
+  allowed_patterns:
+    - "https://github.com/myorg/*"
+    - "https://gitlab.com/myorg/*"
+    - "git@github.com:myorg/*"
+
+apt_packages:
+  # Allowed packages for installation
+  allowed:
+    - nginx
+    - apache2
+    - postgresql
+    - postgresql-*
+    - mysql-server
+    - redis-server
+    - python3
+    - python3-*
+    - nodejs
+    - npm
+    - git
+    - curl
+    - wget
+    - vim
+    - nano
+  
+  # Denied packages (security sensitive)
+  denied:
+    - sudo
+    - openssh-server
+
+systemctl_services:
+  # Allowed services for systemctl operations
+  allowed:
+    - nginx
+    - apache2
+    - postgresql
+    - mysql
+    - redis-server
+    - application
+    - myapp
+  
+  # Denied services (critical system services)
+  denied:
+    - ssh
+    - sshd
+    - systemd-*

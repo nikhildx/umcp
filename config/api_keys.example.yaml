@@ -1,0 +1,70 @@
+# API Keys Configuration
+# Format: key -> user info with roles, permissions, and optional expiration
+
+api_keys:
+  # Admin key - full access
+  "sk_admin_abc123def456ghi789":
+    name: "admin-user"
+    roles:
+      - admin
+    permissions:
+      - read:system_info
+      - read:disk_info
+      - read:process_info
+      - read:network_info
+      - read:logs
+      - write:files
+      - change:permissions
+      - change:ownership
+      - execute:git
+      - execute:apt
+      - execute:systemctl
+      - cleanup:logs
+    expires: "2026-12-31"
+
+  # Operator key - read/write but no package/service management
+  "sk_operator_xyz789abc123def":
+    name: "operator-user"
+    roles:
+      - operator
+    permissions:
+      - read:system_info
+      - read:disk_info
+      - read:process_info
+      - read:network_info
+      - read:logs
+      - write:files
+      - change:permissions
+      - change:ownership
+      - execute:git
+      - cleanup:logs
+    expires: "2026-06-30"
+
+  # Reader key - read-only access
+  "sk_reader_mno456pqr789stu":
+    name: "reader-user"
+    roles:
+      - reader
+    permissions:
+      - read:system_info
+      - read:disk_info
+      - read:process_info
+      - read:network_info
+      - read:logs
+
+  # Deployer key - application deployment
+  "sk_deployer_uvw123xyz456abc":
+    name: "deployer-user"
+    roles:
+      - deployer
+    permissions:
+      - read:system_info
+      - read:disk_info
+      - read:process_info
+      - read:network_info
+      - write:files
+      - change:permissions
+      - change:ownership
+      - execute:git
+      - execute:apt
+    expires: "2025-12-31"
