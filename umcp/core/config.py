@@ -135,6 +135,8 @@ class Settings(BaseSettings):
         env_nested_delimiter="__",
         case_sensitive=False,
         extra="ignore",
+        env_file=".env",  # Load from .env file
+        env_file_encoding="utf-8",
     )
 
     # Server settings
@@ -154,19 +156,25 @@ class Settings(BaseSettings):
 
     @classmethod
     def from_yaml(cls, config_file: Path) -> "Settings":
-        """Load settings from YAML file.
+        """Load settings from YAML file and merge with environment variables.
+        
+        Priority (highest to lowest):
+        1. Environment variables
+        2. YAML configuration
+        3. Default values
 
         Args:
             config_file: Path to YAML configuration file
 
         Returns:
-            Settings instance
+            Settings instance with merged configuration
 
         Raises:
             FileNotFoundError: If config file doesn't exist
             ValueError: If YAML is invalid
         """
         import yaml
+        import os
 
         if not config_file.exists():
             raise FileNotFoundError(f"Configuration file not found: {config_file}")
@@ -174,32 +182,92 @@ class Settings(BaseSettings):
         with open(config_file) as f:
             config_data = yaml.safe_load(f) or {}
 
-        # Map YAML keys to Settings fields
-        # Handle both singular and plural forms for backwards compatibility
-        mapped_data = {}
+        # First, create Settings from environment variables only
+        # This loads all env vars with the UMCP_ prefix
+        settings = cls()
+        
+        # Now overlay YAML values ONLY where env vars are not set
+        # Check each nested setting and only apply YAML if env var doesn't exist
         
         # Server metadata
         if "server" in config_data:
             server_data = config_data["server"]
-            if "name" in server_data:
-                mapped_data["name"] = server_data["name"]
-            if "version" in server_data:
-                mapped_data["version"] = server_data["version"]
-            if "environment" in server_data:
-                mapped_data["environment"] = server_data["environment"]
+            if "name" in server_data and not os.getenv("UMCP_NAME"):
+                settings.name = server_data["name"]
+            if "version" in server_data and not os.getenv("UMCP_VERSION"):
+                settings.version = server_data["version"]
+            if "environment" in server_data and not os.getenv("UMCP_ENVIRONMENT"):
+                settings.environment = server_data["environment"]
         
-        # Transport settings (handle both 'transport' and 'transports')
-        if "transports" in config_data:
-            mapped_data["transport"] = config_data["transports"]
-        elif "transport" in config_data:
-            mapped_data["transport"] = config_data["transport"]
+        # Transport settings
+        transport_data = config_data.get("transports") or config_data.get("transport")
+        if transport_data:
+            if "stdio_enabled" in transport_data and not os.getenv("UMCP_TRANSPORT__STDIO_ENABLED"):
+                settings.transport.stdio_enabled = transport_data["stdio_enabled"]
+            if "http_enabled" in transport_data and not os.getenv("UMCP_TRANSPORT__HTTP_ENABLED"):
+                settings.transport.http_enabled = transport_data["http_enabled"]
+            if "http_host" in transport_data and not os.getenv("UMCP_TRANSPORT__HTTP_HOST"):
+                settings.transport.http_host = transport_data["http_host"]
+            if "http_port" in transport_data and not os.getenv("UMCP_TRANSPORT__HTTP_PORT"):
+                settings.transport.http_port = transport_data["http_port"]
+            if "sse_enabled" in transport_data and not os.getenv("UMCP_TRANSPORT__SSE_ENABLED"):
+                settings.transport.sse_enabled = transport_data["sse_enabled"]
+            if "sse_path" in transport_data and not os.getenv("UMCP_TRANSPORT__SSE_PATH"):
+                settings.transport.sse_path = transport_data["sse_path"]
+            if "openapi_path" in transport_data and not os.getenv("UMCP_TRANSPORT__OPENAPI_PATH"):
+                settings.transport.openapi_path = transport_data["openapi_path"]
+            if "docs_path" in transport_data and not os.getenv("UMCP_TRANSPORT__DOCS_PATH"):
+                settings.transport.docs_path = transport_data["docs_path"]
         
-        # Other settings
-        for key in ["security", "whitelist", "logging", "performance", "features"]:
-            if key in config_data:
-                mapped_data[key] = config_data[key]
-
-        return cls(**mapped_data)
+        # Apply other sections similarly (security, whitelist, logging, etc.)
+        # Need to handle Path conversion properly
+        from pathlib import Path as PathType
+        
+        if "security" in config_data:
+            sec_data = config_data["security"]
+            for key, value in sec_data.items():
+                env_key = f"UMCP_SECURITY__{key.upper()}"
+                if not os.getenv(env_key):
+                    # Convert paths
+                    if key in ["api_keys_file", "tls_cert_file", "tls_key_file"] and value is not None:
+                        value = PathType(value)
+                    setattr(settings.security, key, value)
+        
+        if "whitelist" in config_data:
+            wl_data = config_data["whitelist"]
+            for key, value in wl_data.items():
+                env_key = f"UMCP_WHITELIST__{key.upper()}"
+                if not os.getenv(env_key):
+                    # Convert paths
+                    if key == "config_file" and value is not None:
+                        value = PathType(value)
+                    setattr(settings.whitelist, key, value)
+        
+        if "logging" in config_data:
+            log_data = config_data["logging"]
+            for key, value in log_data.items():
+                env_key = f"UMCP_LOGGING__{key.upper()}"
+                if not os.getenv(env_key):
+                    # Convert paths
+                    if key in ["file_path", "audit_file"] and value is not None:
+                        value = PathType(value)
+                    setattr(settings.logging, key, value)
+        
+        if "performance" in config_data:
+            perf_data = config_data["performance"]
+            for key, value in perf_data.items():
+                env_key = f"UMCP_PERFORMANCE__{key.upper()}"
+                if not os.getenv(env_key):
+                    setattr(settings.performance, key, value)
+        
+        if "features" in config_data:
+            feat_data = config_data["features"]
+            for key, value in feat_data.items():
+                env_key = f"UMCP_FEATURES__{key.upper()}"
+                if not os.getenv(env_key):
+                    setattr(settings.features, key, value)
+        
+        return settings
 
     def validate_config(self) -> None:
         """Validate configuration consistency.

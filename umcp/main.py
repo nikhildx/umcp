@@ -42,8 +42,8 @@ def main() -> int:
         "--config",
         "-c",
         type=Path,
-        default=Path("config/server.example.yaml"),
-        help="Path to configuration file (default: config/server.example.yaml)",
+        default=Path("config/server.yaml"),
+        help="Path to configuration file (default: config/server.yaml)",
     )
     parser.add_argument(
         "--transport",

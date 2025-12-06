@@ -160,4 +160,4 @@ certs/
 !config/*.example.yaml
 
 # Workspace documentation (generated during development)
-vibes/
+# vibes/

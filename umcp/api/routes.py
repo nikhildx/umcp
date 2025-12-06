@@ -74,7 +74,11 @@ class ApiRoutes:
             user: AuthContext | None = Depends(self.get_current_user),
         ) -> Dict[str, Any]:
             """Execute a tool."""
-            request = ToolRequest(tool_name=tool_name, parameters=params)
+            # Remove tool_name from params if client accidentally included it
+            # (it's already in the URL path)
+            filtered_params = {k: v for k, v in params.items() if k != "tool_name"}
+            
+            request = ToolRequest(tool_name=tool_name, parameters=filtered_params)
             response = await self.tools.execute_tool(request, auth_context=user)
             return response.model_dump()
 

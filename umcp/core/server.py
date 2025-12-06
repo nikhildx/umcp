@@ -5,7 +5,7 @@ import signal
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Header
 
 from umcp.api.routes import ApiRoutes
 from umcp.core.config import Settings
@@ -202,6 +202,44 @@ class MCPServer:
             api_routes.register_routes(api_router)
             self.app.include_router(api_router)
 
+            # Register MCP streamable HTTP endpoint
+            from umcp.api.mcp_routes import MCPStreamableHTTP
+            from fastapi.security import HTTPBearer, APIKeyHeader
+
+            self.mcp_handler = MCPStreamableHTTP(
+                auth_handler=self.auth_handler,
+                tools_handler=self.tools_handler,
+                resources_handler=self.resources_handler,
+                prompts_handler=self.prompts_handler,
+            )
+
+            # MCP endpoint - POST for JSON-RPC, GET for SSE
+            @self.app.post("/mcp")
+            async def mcp_post(
+                request: Request,
+                session_id: str | None = Header(None, alias="Mcp-Session-Id"),
+                api_key: str | None = Header(None, alias="X-API-Key"),
+                authorization: str | None = Header(None),
+            ):
+                """MCP streamable HTTP endpoint (JSON-RPC over POST)."""
+                bearer_token = None
+                if authorization and authorization.startswith("Bearer "):
+                    bearer_token = authorization[7:]
+
+                return await self.mcp_handler.handle_post(
+                    request, session_id, api_key, bearer_token
+                )
+
+            @self.app.get("/mcp")
+            async def mcp_get(
+                session_id: str | None = Header(None, alias="Mcp-Session-Id"),
+                last_event_id: str | None = Header(None, alias="Last-Event-ID"),
+            ):
+                """MCP streamable HTTP endpoint (SSE over GET)."""
+                return await self.mcp_handler.handle_get(session_id, last_event_id)
+
+            logger.info("MCP streamable HTTP endpoint registered at /mcp")
+
             # Health check
             @self.app.get("/health")
             async def health():
@@ -249,6 +287,10 @@ class MCPServer:
         logger.info("Starting MCP Server")
         self.running = True
 
+        # Start MCP handler if HTTP is enabled
+        if hasattr(self, 'mcp_handler'):
+            await self.mcp_handler.start()
+
         # Start all transports
         for name, transport in self.transports:
             await transport.start()
@@ -262,6 +304,10 @@ class MCPServer:
         """Stop the MCP server."""
         logger.info("Stopping MCP Server")
         self.running = False
+
+        # Stop MCP handler if exists
+        if hasattr(self, 'mcp_handler'):
+            await self.mcp_handler.stop()
 
         # Stop all transports
         for name, transport in self.transports:
